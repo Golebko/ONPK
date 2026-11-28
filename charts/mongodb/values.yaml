@@ -1,0 +1,23 @@
+image: mongo:7
+replicaCount: 1
+
+secret:
+  name: tasklist-mongodb
+  usernameKey: MONGO_INITDB_ROOT_USERNAME
+  passwordKey: MONGO_INITDB_ROOT_PASSWORD
+  urlKey: MONGO_URL
+
+service:
+  type: ClusterIP
+  port: 27017
+
+auth:
+  username: root
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi

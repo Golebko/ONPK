@@ -1,0 +1,24 @@
+backend:
+  replicas: 1
+  image: golebko/onpk-backend
+service:
+  type: ClusterIP
+
+env:
+  PORT: 8080
+  MONGO_DB: "todos"
+  APP_VERSION: "1.0.1"
+  
+
+
+mongo:
+  secretName: tasklist-mongodb
+  secretKey: MONGO_URL
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
