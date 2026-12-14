@@ -141,3 +141,22 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Terraform working directory and local state
+.terraform/
+*.tfstate
+*.tfstate.*
+
+# Local variable files may contain account or network details
+*.tfvars
+!*.tfvars.example
+
+# Crash logs and local CLI overrides
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+terraform.rc
+.terraformrc
