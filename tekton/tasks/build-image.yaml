@@ -1,0 +1,51 @@
+
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: build-image
+  namespace: final
+spec:
+  params:
+    - name: DOCKERHUB_USER
+      type: string
+
+    - name: IMAGE_NAME
+      type: string
+
+    - name: IMAGE_TAG
+      type: string
+
+    - name: DOCKERFILE
+      type: string
+      default: Dockerfile
+
+    - name: CONTEXT
+      type: string
+      default: .
+
+  workspaces:
+    - name: source
+
+  steps:
+    - name: build-and-push
+      image: gcr.io/kaniko-project/executor:v1.23.2
+      env:
+        - name: DOCKER_CONFIG
+          value: /tekton/home/.docker
+      volumeMounts:
+        - name: docker-config
+          mountPath: /tekton/home/.docker
+          readOnly: true
+      args:
+        - --dockerfile=$(workspaces.source.path)/$(params.CONTEXT)/$(params.DOCKERFILE)
+        - --context=$(workspaces.source.path)/$(params.CONTEXT)
+        - --destination=docker.io/$(params.DOCKERHUB_USER)/$(params.IMAGE_NAME):$(params.IMAGE_TAG)
+        - --cache=true
+
+  volumes:
+    - name: docker-config
+      secret:
+        secretName: dockerhub-secret
+        items:
+          - key: .dockerconfigjson
+            path: config.json

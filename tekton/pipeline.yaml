@@ -1,0 +1,180 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: application-pipeline
+  namespace: final
+spec:
+  params:
+    - name: REPO_URL
+      type: string
+    - name: REVISION
+      type: string
+      default: main
+    - name: IMAGE_TARGET
+      type: string
+      default: dockerhub
+      description: Choose dockerhub or ecr.
+    - name: DOCKERHUB_USER
+      type: string
+    - name: ECR_REGISTRY
+      type: string
+      default: ""
+    - name: AWS_REGION
+      type: string
+      default: eu-north-1
+    - name: IMAGE_TAG
+      type: string
+    - name: APP_VERSION
+      type: string
+    - name: NAMESPACE
+      type: string
+      default: final
+    - name: SERVICE_PROFILE
+      type: string
+      default: ec2
+  workspaces:
+    - name: shared-workspace
+  tasks:
+    - name: clone
+      taskRef:
+        name: clone-repo
+      params:
+        - name: REPO_URL
+          value: $(params.REPO_URL)
+        - name: REVISION
+          value: $(params.REVISION)
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+
+    - name: build-frontend-dockerhub
+      runAfter: [clone]
+      when:
+        - input: $(params.IMAGE_TARGET)
+          operator: in
+          values: [dockerhub]
+      taskRef:
+        name: build-image
+      params:
+        - name: DOCKERHUB_USER
+          value: $(params.DOCKERHUB_USER)
+        - name: IMAGE_NAME
+          value: onpk-frontend
+        - name: IMAGE_TAG
+          value: $(params.IMAGE_TAG)
+        - name: CONTEXT
+          value: Finálne zadanie/frontend
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+
+    - name: build-backend-dockerhub
+      runAfter: [clone]
+      when:
+        - input: $(params.IMAGE_TARGET)
+          operator: in
+          values: [dockerhub]
+      taskRef:
+        name: build-image
+      params:
+        - name: DOCKERHUB_USER
+          value: $(params.DOCKERHUB_USER)
+        - name: IMAGE_NAME
+          value: onpk-backend
+        - name: IMAGE_TAG
+          value: $(params.IMAGE_TAG)
+        - name: CONTEXT
+          value: Finálne zadanie/backend
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+
+    - name: build-frontend-ecr
+      runAfter: [clone]
+      when:
+        - input: $(params.IMAGE_TARGET)
+          operator: in
+          values: [ecr]
+      taskRef:
+        name: build-image-ecr
+      params:
+        - name: ECR_REGISTRY
+          value: $(params.ECR_REGISTRY)
+        - name: IMAGE_NAME
+          value: onpk-frontend
+        - name: IMAGE_TAG
+          value: $(params.IMAGE_TAG)
+        - name: CONTEXT
+          value: Finálne zadanie/frontend
+        - name: AWS_REGION
+          value: $(params.AWS_REGION)
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+
+    - name: build-backend-ecr
+      runAfter: [clone]
+      when:
+        - input: $(params.IMAGE_TARGET)
+          operator: in
+          values: [ecr]
+      taskRef:
+        name: build-image-ecr
+      params:
+        - name: ECR_REGISTRY
+          value: $(params.ECR_REGISTRY)
+        - name: IMAGE_NAME
+          value: onpk-backend
+        - name: IMAGE_TAG
+          value: $(params.IMAGE_TAG)
+        - name: CONTEXT
+          value: Finálne zadanie/backend
+        - name: AWS_REGION
+          value: $(params.AWS_REGION)
+      workspaces:
+        - name: source
+          workspace: shared-workspace
+
+    - name: prepare-ecr-pull-secret
+      runAfter: [build-frontend-ecr, build-backend-ecr]
+      when:
+        - input: $(params.IMAGE_TARGET)
+          operator: in
+          values: [ecr]
+      taskRef:
+        name: prepare-ecr-pull-secret
+      params:
+        - name: ECR_REGISTRY
+          value: $(params.ECR_REGISTRY)
+        - name: AWS_REGION
+          value: $(params.AWS_REGION)
+        - name: NAMESPACE
+          value: $(params.NAMESPACE)
+
+    - name: deploy
+      runAfter:
+        - build-frontend-dockerhub
+        - build-backend-dockerhub
+        - build-frontend-ecr
+        - build-backend-ecr
+        - prepare-ecr-pull-secret
+      taskRef:
+        name: deploy-helm
+      params:
+        - name: IMAGE_TARGET
+          value: $(params.IMAGE_TARGET)
+        - name: DOCKERHUB_USER
+          value: $(params.DOCKERHUB_USER)
+        - name: ECR_REGISTRY
+          value: $(params.ECR_REGISTRY)
+        - name: IMAGE_TAG
+          value: $(params.IMAGE_TAG)
+        - name: APP_VERSION
+          value: $(params.APP_VERSION)
+        - name: NAMESPACE
+          value: $(params.NAMESPACE)
+        - name: SERVICE_PROFILE
+          value: $(params.SERVICE_PROFILE)
+      workspaces:
+        - name: source
+          workspace: shared-workspace

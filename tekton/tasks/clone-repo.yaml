@@ -1,0 +1,47 @@
+
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: clone-repo
+  namespace: final
+
+spec:
+  params:
+    - name: REPO_URL
+      type: string
+      description: URL verejneho GitHub repozitara
+
+    - name: REVISION
+      type: string
+      default: main
+      description: Git branch
+
+  workspaces:
+    - name: source
+
+  steps:
+    - name: clean-workspace
+      image: alpine:3.20
+      script: |
+        #!/bin/sh
+        set -eu
+        find "$(workspaces.source.path)" \
+          -mindepth 1 -maxdepth 1 \
+          -exec rm -rf {} +
+
+    - name: clone
+      image: alpine/git:latest
+
+      script: |
+        #!/bin/sh
+        set -e
+
+        echo "Cloning repository..."
+
+        git clone \
+          --branch "$(params.REVISION)" \
+          --depth 1 \
+          "$(params.REPO_URL)" \
+          "$(workspaces.source.path)"
+
+        echo "Repository cloned successfully."

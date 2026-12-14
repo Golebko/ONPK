@@ -1,0 +1,40 @@
+
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  generateName: application-run-
+  namespace: final
+
+spec:
+  pipelineRef:
+    name: application-pipeline
+
+  taskRunTemplate:
+    serviceAccountName: tekton-sa
+
+  params:
+    - name: REPO_URL
+      value: https://github.com/golebko/ONPK.git
+
+    - name: REVISION
+      value: main
+
+    - name: DOCKERHUB_USER
+      value: golebko
+
+    - name: IMAGE_TAG
+      value: 1.0.3
+
+    - name: APP_VERSION
+      value: 1.0.3
+
+    - name: NAMESPACE
+      value: final
+
+    - name: SERVICE_PROFILE
+      value: ec2
+
+  workspaces:
+    - name: shared-workspace
+      persistentVolumeClaim:
+        claimName: pipeline-workspace
