@@ -4,7 +4,7 @@ image: golebko/onpk-frontend
 
 service:
   type: NodePort
-  
+  nodePort: 30080
 
 env:
   BACKEND_URL: "http://backend:8080"

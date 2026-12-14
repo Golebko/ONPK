@@ -31,8 +31,6 @@ spec:
     - name: NAMESPACE
       value: final
 
-    - name: SERVICE_PROFILE
-      value: ec2
 
   workspaces:
     - name: shared-workspace

@@ -5,13 +5,8 @@ metadata:
   namespace: final
 spec:
   params:
-    - name: IMAGE_TARGET
-      type: string
     - name: DOCKERHUB_USER
       type: string
-    - name: ECR_REGISTRY
-      type: string
-      default: ""
     - name: IMAGE_TAG
       type: string
     - name: APP_VERSION
@@ -19,9 +14,6 @@ spec:
     - name: NAMESPACE
       type: string
       default: final
-    - name: SERVICE_PROFILE
-      type: string
-      default: ec2
   workspaces:
     - name: source
   steps:
@@ -32,28 +24,16 @@ spec:
         #!/bin/sh
         set -eu
 
-        case "$(params.IMAGE_TARGET)" in
-          dockerhub) IMAGE_REGISTRY="docker.io/$(params.DOCKERHUB_USER)" ;;
-          ecr) IMAGE_REGISTRY="$(params.ECR_REGISTRY)" ;;
-          *) echo "IMAGE_TARGET must be dockerhub or ecr" >&2; exit 1 ;;
-        esac
-
-        case "$(params.SERVICE_PROFILE)" in
-          local|ec2) VALUES_FILE="Finálne zadanie/charts/frontend/values-$(params.SERVICE_PROFILE).yaml" ;;
-          *) echo "SERVICE_PROFILE must be local or ec2" >&2; exit 1 ;;
-        esac
-
         CHARTS="Finálne zadanie/charts"
         helm upgrade --install mongodb "$CHARTS/mongodb" \
           --namespace "$(params.NAMESPACE)" --create-namespace --wait
 
         helm upgrade --install backend "$CHARTS/backend" \
           --namespace "$(params.NAMESPACE)" \
-          --set-string backend.image="$IMAGE_REGISTRY/onpk-backend" \
+          --set-string backend.image="docker.io/$(params.DOCKERHUB_USER)/onpk-backend" \
           --set-string env.APP_VERSION="$(params.APP_VERSION)" --wait
 
         helm upgrade --install frontend "$CHARTS/frontend" \
           --namespace "$(params.NAMESPACE)" \
-          --values "$VALUES_FILE" \
-          --set-string image="$IMAGE_REGISTRY/onpk-frontend" \
+          --set-string image="docker.io/$(params.DOCKERHUB_USER)/onpk-frontend" \
           --set-string env.APP_VERSION="$(params.APP_VERSION)" --wait
