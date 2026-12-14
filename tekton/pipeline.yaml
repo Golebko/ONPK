@@ -42,7 +42,7 @@ spec:
         - name: IMAGE
           value: docker.io/$(params.DOCKERHUB_USER)/onpk-frontend:$(params.IMAGE_TAG)
         - name: CONTEXT
-          value: Finálne zadanie/frontend
+          value: ./frontend
       workspaces:
         - name: source
           workspace: shared-workspace
@@ -55,7 +55,7 @@ spec:
         - name: IMAGE
           value: docker.io/$(params.DOCKERHUB_USER)/onpk-backend:$(params.IMAGE_TAG)
         - name: CONTEXT
-          value: Finálne zadanie/backend
+          value: ./backend
       workspaces:
         - name: source
           workspace: shared-workspace

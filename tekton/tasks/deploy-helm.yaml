@@ -24,7 +24,7 @@ spec:
         #!/bin/sh
         set -eu
 
-        CHARTS="Finálne zadanie/charts"
+        CHARTS="./charts"
         helm upgrade --install mongodb "$CHARTS/mongodb" \
           --namespace "$(params.NAMESPACE)" --create-namespace --wait
 
