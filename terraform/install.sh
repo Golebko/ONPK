@@ -74,5 +74,6 @@ usermod -aG docker ubuntu
 
 minikube config set driver docker
 
-echo "Installation completed successfully."
+minikube start
 
+echo "Installation completed 

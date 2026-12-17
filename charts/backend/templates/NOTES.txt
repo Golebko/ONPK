@@ -1,0 +1,19 @@
+TaskList backend has been deployed.
+
+Service: backend ({{ .Values.service.type }})
+Internal address: http://backend:{{ .Values.env.PORT }}
+Application version: {{ .Values.env.APP_VERSION }}
+MongoDB connection is read from Secret {{ .Values.mongo.secretName }}, key {{ .Values.mongo.secretKey }}.
+
+The backend Service is intended for in-cluster use. The frontend should use the internal address above as BACKEND_URL.
+
+Check the backend pods and recent logs:
+
+  kubectl get pods -n {{ .Release.Namespace }} -l app=backend
+  kubectl logs -n {{ .Release.Namespace }} -l app=backend --tail=50
+
+Check the backend liveness endpoint through a temporary port forward:
+
+  kubectl port-forward -n {{ .Release.Namespace }} svc/backend {{ .Values.env.PORT }}:{{ .Values.env.PORT }}
+
+Then open http://localhost:{{ .Values.env.PORT }}/healthz

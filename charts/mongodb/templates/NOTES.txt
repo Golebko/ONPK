@@ -1,0 +1,15 @@
+MongoDB has been deployed.
+
+Service: mongodb ({{ .Values.service.type }})
+Internal address: mongodb:{{ .Values.service.port }}
+Database: todos
+Credentials and connection URL are stored in Secret {{ .Values.secret.name }}.
+Secret keys: {{ .Values.secret.usernameKey }}, {{ .Values.secret.passwordKey }}, {{ .Values.secret.urlKey }}.
+
+The backend chart is configured by default to read MONGO_URL from Secret tasklist-mongodb, key MONGO_URL. If you change the Secret name or URL key, update the backend chart values to match.
+
+Check the database pod and Service:
+
+  kubectl get pods,svc -n {{ .Release.Namespace }} -l app=mongodb
+
+Data is stored in emptyDir and is lost when the MongoDB pod is removed or replaced.

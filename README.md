@@ -1,66 +1,61 @@
-# TaskList
+# Finalne_zadanie_ONPK – dokumentácia
 
-A three tier task list. Add a task, tick it off, delete it. That is the whole
-application.
+V tomto repozitári pripravujem nasadenie aplikácie TaskList do Kubernetes. Riešenie rozdeľujem podľa štyroch častí zadania: kontajnerizácia, Helm, CI/CD a AWS infraštruktúra cez Terraform. Nižšie uvádzam, čo som implementoval v mojom vypracovaní.
 
-Your job is not to change it. Your job is to package it, deploy it, and ship it.
+## Architektúra
 
-## The three tiers
+TaskList tvorí frontend, backend a MongoDB. Prehliadač komunikuje iba s frontendom; frontend preposiela požiadavky `/api` na backend. Backend ukladá úlohy do MongoDB.
 
-```
-  browser  ->  frontend :3000  ->  backend :8080  ->  mongodb :27017
-               Node + Express      Node + Express     stock image
-               serves the UI       REST API           stores the todos
-               proxies /api
+```text
+prehliadač → frontend:3000 → backend:8080 → MongoDB:27017
 ```
 
-| Folder | What it is |
-|---|---|
-| `frontend/` | The web UI and its server |
-| `backend/` | The REST API |
-| none | MongoDB, use the official `mongo` image as it is |
+V Kubernetes sú frontend, backend a MongoDB nasadzované samostatnými Helm chartmi. V častiach Helm a CI/CD sprístupňujem frontend cez `ClusterIP` na porte `3000`; až pri nasadení na EC2 v časti Cloud mením frontendovú službu na `NodePort`.
 
-MongoDB needs nothing built. It creates its collection on the first write.
+## 1. Kontajnerizácia
 
-Each folder has a `README.md` listing its port and its environment variables.
-That is all you need.
+Pre frontend a backend som pripravil samostatné Dockerfile založené na `node:20-alpine`. Image kopírujú manifesty závislostí pred zdrojovým kódom, spúšťajú aplikáciu cez `npm start` a proces beží pod používateľom `node`. MongoDB používam ako neupravený oficiálny image `mongo:7`.
 
-## Environment variables you will need
+Verziu image používam ako tag podla sémantického verziovania.Do `frontend/.dockerignore` a `backend/.dockerignore` som pridal pravidlá na vylúčenie lokálnych závislostí, cache, `.env`, dokumentácie a pomocných súborov z build contextu. Tým som zabránil kopírovaniu nepotrebných súborov do výsledných image a zmenšil ich celkovu veľkosť.
 
-| Tier | Variable | Example |
-|---|---|---|
-| frontend | `BACKEND_URL` | `http://backend:8080` |
-| frontend | `APP_VERSION` | `1.0.0` |
-| backend | `MONGO_URL` | `mongodb://root:secret@mongodb:27017/?authSource=admin` |
-| backend | `APP_VERSION` | `1.0.0` |
-| mongodb | `MONGO_INITDB_ROOT_USERNAME` | `root` |
-| mongodb | `MONGO_INITDB_ROOT_PASSWORD` | `secret` |
 
-`MONGO_URL` contains a password. It is not the same kind of thing as
-`APP_VERSION`, and it should not be handled the same way.
+## 2. Helm
 
-## Rules
+V `charts/` som vytvoril samostatné charty pre frontend, backend a MongoDB. Charty definujú Deploymenty a Services; MongoDB chart vytvára Secret s prihlasovacími údajmi a URL pripojenia. Backend číta `MONGO_URL` zo Secretu, názov podu používa ako `INSTANCE_NAME` a databáza používa `emptyDir`.
 
-1. Nothing from the tables above may be baked into an image. The same image must
-   run anywhere with different values.
-2. One image per tier. Two Dockerfiles, since MongoDB is used as published.
-3. `latest` is not a version.
+Konfiguráciu replík, image, portov a resources zadávam cez `values.yaml`. Frontend chart v tejto fáze nastavujem na `ClusterIP` na porte `3000`; backend a MongoDB používajú interné služby. Na prístup k UI počas tejto časti môžem použiť napríklad `kubectl port-forward svc/frontend 3000:3000 -n final`. Všetky tri charty obsahujú `values.schema.json`, CPU a pamäťové limity a liveness/readiness kontroly. Backend má liveness endpoint `/healthz`, ale chýba endpoint `/readyz` v povodnej verzii aplikacie, takze probe bol vytvoreny len pre /healtz. Počet replík je vo všetkých chartoch predvolene 1. Vstupné hodnoty chartov som popísal v README jednotlivých chartov; výstupné pokyny po nasadení sú v `templates/NOTES.txt`.
 
-## You can check each tier on its own
 
-Neither tier crashes when the thing below it is missing, so you can verify your
-images one at a time.
+## 3. CI/CD
 
-| Tier | Your image is correct when |
-|---|---|
-| backend | `curl localhost:8080/api/info` returns your `APP_VERSION`, with `databaseConnected: false` |
-| frontend | the page loads and the status line says the backend is unreachable |
+V `tekton/` som pripravil Pipeline a Tasky na klonovanie repozitára, zostavenie a push frontendového a backendového image pomocou Kaniko a nasadenie chartov cez `helm upgrade --install`. Pipeline používa workspace PVC, ServiceAccount a namespaced RBAC. Verziu image a `APP_VERSION` odovzdáva ako parametre.
 
-Both of those are a pass.
+Pred spustením treba nastaviť prístupové údaje do Docker Hubu ako Kubernetes Secret a skontrolovať, že názov Secretu zodpovedá ServiceAccountu. V aktuálnych súboroch je ServiceAccount pripojený na Secret `dockerhub-secret`.
 
-## Useful to know
+V repozitári som nepripravil automatický spúšťač pipeline pri Git push evente. Pipeline sa teda spúšťa vytvorením PipelineRun. GitOps cez Flux alebo Argo CD a automatické generovanie semver verzie z Git tagu nie sú implementované.
 
-- `APP_VERSION` appears in the page footer. Once you are deploying through a
-  pipeline, that is how you prove the running version is the one you built.
-- The footer also shows which backend instance answered. When you scale to more
-  than one replica, watch it change.
+
+## 4. Cloud a Terraform
+
+V `terraform/` som pripravil AWS infraštruktúru pre základnú cestu zadania: VPC, verejný subnet, Internet Gateway, route table, Security Group, SSH key pair a jednu EC2 inštanciu. Vstupné premenné umožňujú zadať verejnú IP adresu pre obmedzenie prístupu a cestu k SSH public key. Výstupy poskytujú verejnú IP.
+
+Skript `install.sh`, spúšťaný cez `user_data`, inštaluje Docker, kubectl, Minikube a Helm. Naštartuje však Minikube ale nenasadzuje TaskList - to sa mi zautomatizovat nepodarilo, nakolko som narazil na zopár problémou, ktoré som riešil aj na kozultáciách, avšak pre časové vyťaženie aj pri ostatných predmetoch sa mi ich nepodarilo včas vyriešiť, ale verim že sa k riešenie dostanem v blizkej dobe :D. A teda pre otestovanie som finalnu pipeline spustil ručne:
+```bash
+helm upgrade --install frontend ./charts/frontend -n final \
+  --set service.type=NodePort \
+  --wait
+``` 
+Pri nasadení na EC2 som zmeníl typ frontendu na `NodePort`. V Security Group povoľujem porty od 30000 - 32767.
+
+Taktiež som implementoval Terraform state backend na S3 bucket `onpk-tfstate-bucket` v `eu-north-1` s `use_lockfile = true`, ten som predtym vytvoril ručne cez AWS konzolu.
+
+K Bonusovej ceste som sa pre už hore spomínanú časovú náročnosť, tiež nedostal.
+
+## Štruktúra repozitára
+
+```text
+backend/       REST API a Dockerfile
+frontend/      webové UI, proxy a Dockerfile
+charts/        Helm charty frontend, backend a MongoDB
+tekton/        Tekton Pipeline, PipelineRun, Tasky, PVC a RBAC
+terraform/     AWS infraštruktúra pre 

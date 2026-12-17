@@ -1,27 +1,3 @@
-# terraform {
-#   required_providers {
-#     aws = {
-#       source  = "hashicorp/aws"
-#       version = "~> 6.0"
-#     }
-#   }
-# }
-
-# # Configure the AWS Provider
-# provider "aws" {
-#   region = "eu-north-1"
-# }
-
-# # Create a S3 bucket
-# resource "aws_s3_bucket" "demo_bucket" {
-#   bucket = "golebko-tf-test-bucket"
-
-#   tags = {
-#     Name        = "Golebko bucket 2.0"
-#     Environment = "Dev"
-#   }
-# }
-
 data "aws_ssm_parameter" "ubuntu_ami" {
   name = "/aws/service/canonical/ubuntu/server/noble/stable/current/amd64/hvm/ebs-gp3/ami-id"
 }
@@ -92,8 +68,8 @@ resource "aws_security_group" "ec2" {
 
   ingress {
     description = "Allow HTTP traffic"
-    from_port   = 30080
-    to_port     = 30080
+    from_port   = 30000
+    to_port     = 32767
     protocol    = "tcp"
     cidr_blocks = ["${var.my_ip}/32"]
   }
