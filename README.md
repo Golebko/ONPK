@@ -57,5 +57,5 @@ K Bonusovej ceste som sa pre už hore spomínanú časovú náročnosť, tiež n
 backend/       REST API a Dockerfile
 frontend/      webové UI, proxy a Dockerfile
 charts/        Helm charty frontend, backend a MongoDB
-tekton/        Tekton Pipeline, PipelineRun, Tasky, PVC a RBAC
-terraform/     AWS infraštruktúra pre 
+tekton/        CI/CD - Tekton Pipeline, PipelineRun, Tasky, PVC a RBAC
+terraform/     AWS infraštruktúra pre nasadenie na cloud
